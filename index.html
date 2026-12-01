@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>青禾年度計畫</title>
+<style>
+  :root { --green:#2E7D32; --dark:#1B5E20; --bg:#F4F7F2; --card:#fff; --text:#212121; --muted:#666; --line:#DDE5D9; --red:#C62828; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--text); font-size:16px; line-height:1.5; }
+  header { background:var(--green); color:#fff; padding:12px 16px; position:sticky; top:0; z-index:2; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:0; font-size:13px; opacity:.9; }
+  main { padding:12px 12px calc(84px + env(safe-area-inset-bottom)); max-width:640px; margin:0 auto; }
+  nav { position:fixed; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(4,1fr); background:#fff; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); z-index:3; }
+  nav button { border:0; background:none; padding:12px 2px; font:inherit; font-size:13px; color:var(--muted); border-top:3px solid transparent; }
+  nav button[aria-current="page"] { color:var(--green); border-top-color:var(--green); font-weight:700; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .card.overdue { border-color:var(--red); border-width:2px; }
+  h2 { font-size:16px; margin:18px 4px 8px; }
+  h3 { font-size:16px; margin:0 0 6px; }
+  .meta { color:var(--muted); font-size:14px; margin:2px 0; overflow-wrap:anywhere; }
+  .badges { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  .badge { font-size:12px; border-radius:99px; padding:2px 10px; background:#ECEFF1; color:#37474F; }
+  .badge.s-doing { background:#E3F2FD; color:#0D47A1; }
+  .badge.s-done { background:#E8F5E9; color:#1B5E20; }
+  .badge.s-late, .badge.late { background:#FFEBEE; color:#B71C1C; font-weight:700; }
+  .bar { height:8px; background:#E4E9E1; border-radius:99px; overflow:hidden; margin:6px 0; }
+  .bar i { display:block; height:100%; background:var(--green); }
+  .row { display:flex; gap:8px; margin-top:10px; }
+  .btn { flex:1; font:inherit; border-radius:10px; padding:11px; border:1px solid var(--green); background:#fff; color:var(--green); font-weight:700; }
+  .btn.primary { background:var(--green); color:#fff; }
+  .btn:disabled { opacity:.4; }
+  label { display:block; font-weight:700; margin:12px 0 4px; }
+  select, input[type=number], textarea { width:100%; font:inherit; padding:10px; border:1px solid #B8C4B3; border-radius:10px; background:#fff; color:var(--text); }
+  input[type=range] { width:100%; accent-color:var(--green); }
+  .hint { font-size:13px; color:var(--muted); text-align:right; }
+  .notice { text-align:center; padding:28px 14px; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .grid.four { grid-template-columns:repeat(4,1fr); }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px; text-align:center; }
+  .stat b { display:block; font-size:22px; color:var(--dark); }
+  .stat span { font-size:13px; color:var(--muted); }
+  .person { display:flex; justify-content:space-between; align-items:center; width:100%; text-align:left; font:inherit; color:var(--text); }
+  .person:disabled { opacity:.55; }
+  pre { white-space:pre-wrap; font:inherit; margin:8px 0 0; }
+  #toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#263238; color:#fff; padding:10px 18px; border-radius:99px; font-size:14px; max-width:90%; display:none; z-index:4; }
+  #loading { position:fixed; inset:0; background:rgba(244,247,242,.75); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--green); z-index:5; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">青禾年度計畫</h1>
+  <p id="who">載入中…</p>
+</header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="toast" role="status"></div>
+<div id="loading">載入中…</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+'use strict';
+var LIFF_ID = '2012897944-jtzY1qSi';
+var API_URL = 'https://script.google.com/macros/s/AKfycbyDBD-YNH6dq6lFy_RRcpdgxYrWeytPPVxoyuxNSaP6uNQuoymGL4HC1AXRgtnTAS0/exec';
+
+var VIEWS = { tasks: '我的任務', report: '回報進度', overview: '進度總覽', bind: '綁定身分' };
+var HELP = '第一次使用：點「綁定身分」，從名單選自己。\n\n・我的任務：看自己的任務，一鍵改成進行中或已完成\n・回報進度：填完成度 % 和一句備註\n・進度總覽：管理者查看全公司進度\n・本週到期：列出本週到期、還沒完成的任務\n\n提醒時間：截止前 7、3、1 天與當天早上 9:00。\n逾期後每天提醒；逾期第 3 天通知管理者。\n\n選錯身分或看不到任務，請聯絡管理者。';
+
+var view = 'tasks';
+var me = null;          // 目前綁定的身分
+var reportTaskId = '';
+var filters = { goal: '', owner: '' };
+var renderSeq = 0;
+var app = document.getElementById('app');
+
+/* ── 小工具 ── */
+function el(tag, attrs) {
+  var node = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    var v = attrs[k];
+    if (v === false || v === null || v === undefined) return;
+    if (k === 'class') node.className = v;
+    else if (k.slice(0, 2) === 'on') node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? '' : v);
+  });
+  for (var i = 2; i < arguments.length; i++) {
+    [].concat(arguments[i]).forEach(function (child) {
+      if (child === null || child === undefined || child === false) return;
+      node.appendChild(typeof child === 'object' ? child : document.createTextNode(String(child)));
+    });
+  }
+  return node;
+}
+function show(nodes) { app.replaceChildren.apply(app, [].concat(nodes).filter(Boolean)); }
+function busy(on) { document.getElementById('loading').style.display = on ? 'flex' : 'none'; }
+var toastTimer;
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.style.display = 'none'; }, 3500);
+}
+
+/* ── 登入與 API ── */
+function relogin() {
+  var last = Number(sessionStorage.getItem('relogin') || 0);
+  if (Date.now() - last < 30000) throw { code: 'auth', message: '登入已過期，請關閉畫面後從 LINE 重新開啟' };
+  sessionStorage.setItem('relogin', String(Date.now()));
+  liff.logout();
+  if (liff.isInClient()) location.reload();
+  else liff.login({ redirectUri: location.href });
+  return new Promise(function () {});
+}
+
+function api(action, params) {
+  var decoded = liff.getDecodedIDToken();
+  if (decoded && decoded.exp * 1000 < Date.now() + 10000) return relogin();
+  var query = new URLSearchParams(Object.assign({ action: action, id_token: liff.getIDToken() || '' }, params || {}));
+  return fetch(API_URL + '?' + query.toString(), { cache: 'no-store' })
+    .then(function (res) { return res.json(); })
+    .catch(function () { throw { code: 'network', message: '連線失敗，請稍後再試' }; })
+    .then(function (data) {
+      if (data.ok) return data;
+      if (data.error === 'token_expired') return relogin();
+      throw { code: data.error, message: data.message };
+    });
+}
+
+/* ── 畫面切換 ── */
+function drawNav() {
+  document.getElementById('nav').replaceChildren.apply(document.getElementById('nav'),
+    Object.keys(VIEWS).map(function (key) {
+      return el('button', { type: 'button', 'aria-current': key === view ? 'page' : false, onclick: function () { go(key); } }, VIEWS[key]);
+    }));
+}
+
+function drawWho() {
+  document.getElementById('who').textContent = me
+    ? me.name + '（' + me.title + '）' + (me.isAdmin ? '・管理者' : '')
+    : '尚未綁定身分';
+}
+
+function go(next) {
+  view = VIEWS[next] ? next : 'tasks';
+  var url = new URL(location.href);
+  url.searchParams.set('view', view);
+  history.replaceState(null, '', url);
+  document.getElementById('title').textContent = VIEWS[view];
+  drawNav();
+  window.scrollTo(0, 0);
+  load();
+}
+
+function load() {
+  var seq = ++renderSeq;
+  var action = { tasks: 'me', report: 'me', overview: 'overview', bind: 'names' }[view];
+  busy(true);
+  show([]);
+  api(action).then(function (data) {
+    if (seq !== renderSeq) return;
+    busy(false);
+    me = data.me;
+    drawWho();
+    ({ tasks: renderTasks, report: renderReport, overview: renderOverview, bind: renderBind })[view](data);
+  }).catch(function (err) {
+    if (seq !== renderSeq) return;
+    busy(false);
+    renderError(err);
+  });
+}
+
+function renderError(err) {
+  if (err.code === 'unbound') {
+    me = null;
+    drawWho();
+    show(el('div', { class: 'card notice' },
+      el('h3', {}, '您還沒綁定身分'),
+      el('p', { class: 'meta' }, '第一次使用請先綁定，才能使用這個功能。'),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', onclick: function () { go('bind'); } }, '前往綁定身分'))));
+    return;
+  }
+  if (err.code === 'not_admin') {
+    show(el('div', { class: 'card notice' }, el('h3', {}, err.message || '此畫面僅限管理者使用')));
+    return;
+  }
+  show(el('div', { class: 'card notice' },
+    el('p', {}, err.message || '發生錯誤，請稍後再試'),
+    el('div', { class: 'row' }, el('button', { class: 'btn', type: 'button', onclick: load }, '重新載入'))));
+}
+
+/* ── 共用元件 ── */
+function statusBadge(status) {
+  var cls = { '進行中': 's-doing', '已完成': 's-done', '延誤': 's-late' }[status] || '';
+  return el('span', { class: 'badge ' + cls }, status);
+}
+function badges(t) {
+  var dueSoon = t.status !== '已完成' && t.daysLeft !== null && t.daysLeft >= 0 && t.daysLeft <= 7;
+  return el('div', { class: 'badges' },
+    statusBadge(t.status),
+    t.overdueDays > 0 && el('span', { class: 'badge late' }, '逾期 ' + t.overdueDays + ' 天'),
+    dueSoon && el('span', { class: 'badge late' }, t.daysLeft === 0 ? '今天到期' : '剩 ' + t.daysLeft + ' 天'));
+}
+function bar(percent) {
+  var fill = el('i', {});
+  fill.style.width = Math.max(0, Math.min(100, percent)) + '%';
+  return el('div', { class: 'bar' }, fill);
+}
+function line(text) { return el('p', { class: 'meta' }, text); }
+
+/* ── 我的任務 ── */
+function renderTasks(data) {
+  if (!data.tasks.length) {
+    show(el('div', { class: 'card notice' }, '目前沒有指派給您的任務。'));
+    return;
+  }
+  show(data.tasks.map(function (t) {
+    return el('div', { class: 'card' + (t.overdueDays > 0 ? ' overdue' : '') },
+      el('h3', {}, t.id + ' ' + t.name),
+      badges(t),
+      line('所屬目標：' + t.goal + ' ' + t.goalName),
+      line('開始日：' + t.start + '　截止日：' + t.due),
+      line('交付成果：' + t.output),
+      bar(t.progress),
+      line('完成度 ' + t.progress + '%'),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn', type: 'button', disabled: t.status === '進行中', onclick: function () { setStatus(t.id, '進行中'); } }, '進行中'),
+        el('button', { class: 'btn primary', type: 'button', disabled: t.status === '已完成', onclick: function () { setStatus(t.id, '已完成'); } }, '已完成')));
+  }));
+}
+
+function setStatus(taskId, status) {
+  var seq = ++renderSeq;
+  busy(true);
+  api('update', { task_id: taskId, status: status }).then(function (data) {
+    toast(taskId + ' 已改為「' + status + '」');
+    if (seq !== renderSeq) return;
+    busy(false);
+    renderTasks(data);
+  }).catch(function (err) {
+    busy(false);
+    toast(err.message || '更新失敗');
+  });
+}
+
+/* ── 回報進度 ── */
+function renderReport(data) {
+  if (!data.tasks.length) {
+    show(el('div', { class: 'card notice' }, '目前沒有指派給您的任務，無法回報。'));
+    return;
+  }
+  var current = data.tasks.filter(function (t) { return t.id === reportTaskId; })[0] || data.tasks[0];
+  reportTaskId = current.id;
+
+  var picker = el('select', { id: 'task', onchange: function () { reportTaskId = picker.value; renderReport(data); } },
+    data.tasks.map(function (t) { return el('option', { value: t.id, selected: t.id === current.id }, t.id + ' ' + t.name); }));
+  var number = el('input', { id: 'progress', type: 'number', min: '0', max: '100', step: '1', inputmode: 'numeric' });
+  var range = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': '完成度滑桿' });
+  number.value = current.progress;
+  range.value = current.progress;
+  range.addEventListener('input', function () { number.value = range.value; });
+  number.addEventListener('input', function () { range.value = number.value || 0; });
+
+  var counter = el('div', { class: 'hint' }, '0 / 100');
+  var note = el('textarea', { id: 'note', rows: '3', maxlength: '100', placeholder: '一句話說明目前狀況（留白則保留上次備註）' });
+  note.addEventListener('input', function () { counter.textContent = note.value.length + ' / 100'; });
+
+  var submit = el('button', { class: 'btn primary', type: 'button', onclick: function () {
+    var value = Number(number.value);
+    if (number.value === '' || !Number.isInteger(value) || value < 0 || value > 100) {
+      toast('完成度請填 0～100 的整數');
+      return;
+    }
+    var seq = ++renderSeq;
+    submit.disabled = true;
+    busy(true);
+    api('update', { task_id: current.id, progress: value, note: note.value.trim() }).then(function (next) {
+      toast('已送出 ' + current.id + ' 的進度');
+      if (seq !== renderSeq) return;
+      busy(false);
+      renderReport(next);
+    }).catch(function (err) {
+      busy(false);
+      submit.disabled = false;
+      toast(err.message || '送出失敗');
+    });
+  } }, '送出回報');
+
+  show([
+    el('div', { class: 'card' }, el('label', { for: 'task' }, '選擇任務'), picker),
+    el('div', { class: 'card' },
+      badges(current),
+      line('目前狀態：' + current.status + '　目前完成度：' + current.progress + '%'),
+      line('截止日：' + current.due),
+      line('上次備註：' + (current.note || '（尚無）')),
+      line('最後更新：' + (current.updated || '（尚無）'))),
+    el('div', { class: 'card' },
+      el('label', { for: 'progress' }, '完成度（0～100%）'), number, range,
+      el('label', { for: 'note' }, '備註（上限 100 字）'), note, counter,
+      el('div', { class: 'row' }, submit))
+  ]);
+}
+
+/* ── 進度總覽 ── */
+function compactTask(t) {
+  return el('div', { class: 'card' + (t.overdueDays > 0 ? ' overdue' : '') },
+    el('h3', {}, t.id + ' ' + t.name),
+    badges(t),
+    line('負責人：' + t.owner + '　截止日：' + t.due),
+    bar(t.progress),
+    line('完成度 ' + t.progress + '%'),
+    line('最新備註：' + (t.note || '（尚無）')));
+}
+function shortList(list, empty) {
+  if (!list.length) return el('div', { class: 'card meta' }, empty);
+  return el('div', { class: 'card' }, list.map(function (t) {
+    return el('p', { class: 'meta' }, t.id + ' ' + t.name + '｜' + t.owner + '｜' + t.due +
+      (t.overdueDays > 0 ? '｜逾期 ' + t.overdueDays + ' 天' : ''));
+  }));
+}
+
+function renderOverview(data) {
+  var listBox = el('div', {});
+  var draw = function () {
+    var list = data.tasks.filter(function (t) {
+      return (!filters.goal || t.goal === filters.goal) && (!filters.owner || t.owner === filters.owner);
+    });
+    listBox.replaceChildren.apply(listBox, list.length ? list.map(compactTask) : [el('div', { class: 'card meta' }, '沒有符合條件的任務。')]);
+  };
+  var makeSelect = function (key, allLabel, options) {
+    var select = el('select', { 'aria-label': allLabel, onchange: function () { filters[key] = select.value; draw(); } },
+      el('option', { value: '' }, allLabel),
+      options.map(function (o) { return el('option', { value: o[0], selected: filters[key] === o[0] }, o[1]); }));
+    return select;
+  };
+  var owners = data.tasks.map(function (t) { return t.owner; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+
+  show([
+    el('h2', {}, '各目標平均完成度'),
+    el('div', { class: 'grid' }, data.goals.map(function (g) {
+      return el('div', { class: 'stat' }, el('b', {}, g.average + '%'), el('span', {}, g.id + ' ' + g.name), bar(g.average));
+    })),
+    el('h2', {}, '各狀態任務數'),
+    el('div', { class: 'grid four' }, data.statusCounts.map(function (s) {
+      return el('div', { class: 'stat' }, el('b', {}, s.count), el('span', {}, s.status));
+    })),
+    el('h2', {}, '逾期清單（' + data.overdue.length + '）'),
+    shortList(data.overdue, '目前沒有逾期任務。'),
+    el('h2', {}, '本週到期（' + data.week.start + '～' + data.week.end + '）'),
+    shortList(data.dueThisWeek, '本週沒有尚未完成的到期任務。'),
+    el('h2', {}, '全部任務'),
+    el('div', { class: 'row', style: 'margin:0 0 12px' },
+      makeSelect('goal', '全部目標', data.goals.map(function (g) { return [g.id, g.id + ' ' + g.name]; })),
+      makeSelect('owner', '全部負責人', owners.map(function (o) { return [o, o]; }))),
+    listBox
+  ]);
+  draw();
+}
+
+/* ── 綁定身分 ── */
+function renderBind(data) {
+  var confirmBox = el('div', {});
+  var ask = function (person) {
+    confirmBox.replaceChildren(el('div', { class: 'card', style: 'border:2px solid #2E7D32' },
+      el('h3', {}, '確認綁定為「' + person.name + '」？'),
+      line(person.title + '・' + person.dept),
+      me && line('目前綁定的「' + me.name + '」會解除。'),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn', type: 'button', onclick: function () { confirmBox.replaceChildren(); } }, '取消'),
+        el('button', { class: 'btn primary', type: 'button', onclick: function () { bind(person.name); } }, '確認綁定'))));
+    confirmBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+
+  show([
+    el('div', { class: 'card' },
+      me ? el('h3', {}, '目前身分：' + me.name) : el('h3', {}, '請點選您自己的名字'),
+      me && me.pendingAdmin && line('您已記為管理者，需由試算表擁有者勾選「管理者核准」後，進度總覽才會開放。'),
+      me && line('點「進度總覽」以外的分頁即可開始使用。')),
+    data.people.map(function (p) {
+      var state = p.isMe ? '目前身分' : (p.bound ? '已被綁定' : '可選擇');
+      return el('button', { class: 'card person', type: 'button', disabled: p.bound, onclick: function () { ask(p); } },
+        el('span', {}, el('b', {}, p.name), el('br'), el('span', { class: 'meta' }, p.title + '・' + p.dept)),
+        el('span', { class: 'badge ' + (p.isMe ? 's-done' : '') }, state));
+    }),
+    confirmBox,
+    el('details', { class: 'card' }, el('summary', {}, '使用說明'), el('pre', {}, HELP))
+  ].reduce(function (all, x) { return all.concat(x); }, []));
+}
+
+function bind(name) {
+  var seq = ++renderSeq;
+  busy(true);
+  api('bind', { name: name }).then(function (data) {
+    me = data.me;
+    drawWho();
+    toast('已綁定為 ' + name);
+    if (seq !== renderSeq) return;
+    busy(false);
+    renderBind(data);
+  }).catch(function (err) {
+    toast(err.message || '綁定失敗');
+    if (seq !== renderSeq) return;
+    load();
+  });
+}
+
+/* ── 啟動 ── */
+liff.init({ liffId: LIFF_ID }).then(function () {
+  if (!liff.isLoggedIn()) {
+    liff.login({ redirectUri: location.href });
+    return;
+  }
+  go(new URLSearchParams(location.search).get('view') || 'tasks');
+}).catch(function (err) {
+  busy(false);
+  document.getElementById('who').textContent = '';
+  show(el('div', { class: 'card notice' }, '無法啟動 LINE 登入，請從 LINE 的選單重新開啟。', line(String((err && err.message) || ''))));
+});
+</script>
+</body>
+</html>
